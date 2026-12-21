@@ -1,0 +1,664 @@
+/*
+ * Nix Shelf — App-Store-inspired Zero-Border GTK4 Stylesheet
+ *
+ * Compatible with BOTH native Libadwaita Light/Dark AND live Matugen palettes.
+ * Strict rules:
+ *   - No borders, outlines, focus rings, or separator lines anywhere.
+ *   - No static hex colors — everything derives from @m3_* semantic tokens.
+ *   - Capsule radii (999px) for pills/chips; max 18px for cards & hero banners.
+ */
+
+@define-color s_surface              @m3_surface_dim;
+@define-color s_header_bg            @m3_surface_container_low;
+@define-color s_card                 @m3_surface_container;
+@define-color s_card_high            @m3_surface_container_high;
+@define-color s_card_hover           @m3_surface_container_highest;
+@define-color s_fg                   @m3_on_surface;
+@define-color s_fg_dim               @m3_on_surface_variant;
+@define-color s_primary              @m3_primary;
+@define-color s_on_primary           @m3_on_primary;
+@define-color s_primary_soft         @m3_primary_container;
+@define-color s_on_primary_soft      @m3_on_primary_container;
+@define-color s_secondary_soft       @m3_secondary_container;
+@define-color s_danger               @m3_error;
+@define-color s_on_danger            @m3_on_error;
+@define-color s_danger_soft          @m3_error_container;
+@define-color s_on_danger_soft       @m3_on_error_container;
+
+/* Neutralize built-in Adwaita borders & shade lines */
+@define-color headerbar_shade_color  transparent;
+@define-color headerbar_border_color transparent;
+@define-color shade_color            transparent;
+@define-color card_shade_color       transparent;
+
+/* ── Root Window & Header ───────────────────────────────────────────────── */
+window.nix-shelf-window {
+    background-color: @s_surface;
+    color: @s_fg;
+}
+
+headerbar,
+headerbar.flat,
+headerbar:backdrop,
+.store-header {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    min-height: 58px;
+}
+
+scrolledwindow,
+viewport,
+list,
+listbox,
+flowbox,
+flowboxchild,
+row,
+.navigation-view {
+    background-color: transparent;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+scrolledwindow undershoot.top,
+scrolledwindow undershoot.bottom,
+scrolledwindow undershoot.left,
+scrolledwindow undershoot.right,
+scrolledwindow overshoot.top,
+scrolledwindow overshoot.bottom,
+scrolledwindow overshoot.left,
+scrolledwindow overshoot.right {
+    background: none;
+    border: none;
+    box-shadow: none;
+}
+
+/* ── Typography ─────────────────────────────────────────────────────────── */
+.ns-display {
+    font-size: 32px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.ns-hero-title {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: @s_fg;
+}
+
+.ns-headline {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+}
+
+.ns-section-title {
+    font-size: 19px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+.ns-app-title {
+    font-size: 14.5px;
+    font-weight: 600;
+}
+
+.ns-detail-title {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+
+.ns-eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: @s_on_primary_soft;
+}
+
+.ns-rank {
+    font-size: 15px;
+    font-weight: 700;
+    font-feature-settings: "tnum";
+    color: @s_fg_dim;
+    min-width: 22px;
+}
+
+.ns-dim {
+    color: @s_fg_dim;
+}
+
+.ns-tnum {
+    font-feature-settings: "tnum";
+}
+
+.ns-brand-title {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+}
+
+/* ── Top Pill Navigation Switcher ───────────────────────────────────────── */
+.nav-capsule {
+    background-color: @s_card;
+    border-radius: 999px;
+    padding: 4px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+button.nav-pill {
+    border: none;
+    outline: none;
+    box-shadow: none;
+    background-color: transparent;
+    background-image: none;
+    color: @s_fg_dim;
+    font-weight: 600;
+    font-size: 13px;
+    border-radius: 999px;
+    min-height: 32px;
+    padding: 0 16px;
+    transition: background-color 140ms ease-out, color 140ms ease-out;
+}
+
+button.nav-pill:hover {
+    background-color: @s_card_hover;
+    color: @s_fg;
+}
+
+button.nav-pill.active {
+    background-color: @s_primary;
+    color: @s_on_primary;
+}
+
+button.nav-pill.active:hover {
+    background-color: @s_primary;
+    color: @s_on_primary;
+}
+
+/* ── General Zero-Border Buttons & Action Pills ─────────────────────────── */
+button.ns-pill,
+button.ns-icon-btn,
+button.ns-chip,
+button.ns-action-primary,
+button.ns-action-soft,
+button.ns-action-installed,
+button.ns-action-danger {
+    border: none;
+    outline: none;
+    box-shadow: none;
+    background-image: none;
+    border-radius: 999px;
+    transition: background-color 130ms ease-out, color 130ms ease-out;
+}
+
+button.ns-icon-btn {
+    background-color: @s_card;
+    color: @s_fg;
+    min-width: 36px;
+    min-height: 36px;
+    padding: 0;
+}
+
+button.ns-icon-btn:hover {
+    background-color: @s_card_hover;
+}
+
+button.ns-pill {
+    background-color: @s_card;
+    color: @s_fg;
+    min-height: 34px;
+    padding: 0 16px;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+button.ns-pill:hover {
+    background-color: @s_card_hover;
+}
+
+button.ns-action-primary,
+button.ns-action-primary label {
+    background-color: @s_primary;
+    color: @s_on_primary;
+}
+
+button.ns-action-primary {
+    min-height: 32px;
+    min-width: 78px;
+    padding: 0 18px;
+    font-weight: 700;
+    font-size: 13px;
+}
+
+button.ns-action-primary:hover {
+    background-color: shade(@s_primary, 0.92);
+}
+
+button.ns-action-primary.lg {
+    min-height: 40px;
+    min-width: 118px;
+    padding: 0 24px;
+    font-size: 14px;
+}
+
+button.ns-action-soft {
+    background-color: @s_primary_soft;
+    color: @s_on_primary_soft;
+    min-height: 32px;
+    min-width: 78px;
+    padding: 0 16px;
+    font-weight: 700;
+    font-size: 13px;
+}
+
+button.ns-action-soft:hover {
+    background-color: alpha(@s_primary, 0.28);
+}
+
+button.ns-action-soft.lg {
+    min-height: 40px;
+    padding: 0 20px;
+    font-size: 14px;
+}
+
+button.ns-action-installed {
+    background-color: @s_card_high;
+    color: @s_fg;
+    min-height: 32px;
+    min-width: 78px;
+    padding: 0 16px;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+button.ns-action-installed:hover {
+    background-color: @s_card_hover;
+}
+
+button.ns-action-installed.lg {
+    min-height: 40px;
+    padding: 0 20px;
+    font-size: 14px;
+}
+
+button.ns-action-danger {
+    background-color: @s_danger_soft;
+    color: @s_on_danger_soft;
+    min-height: 32px;
+    padding: 0 16px;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+button.ns-action-danger:hover {
+    background-color: @s_danger;
+    color: @s_on_danger;
+}
+
+button.ns-action-danger.lg {
+    min-height: 40px;
+    padding: 0 20px;
+    font-size: 14px;
+}
+
+button.ns-chip {
+    background-color: @s_card;
+    color: @s_fg;
+    min-height: 34px;
+    padding: 0 16px;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+button.ns-chip:hover {
+    background-color: @s_card_hover;
+}
+
+button.ns-chip.active {
+    background-color: @s_primary;
+    color: @s_on_primary;
+}
+
+/* ── Search Input (Capsule, Zero-Border) ────────────────────────────────── */
+searchentry.ns-search,
+entry.ns-entry {
+    background-color: @s_card;
+    color: @s_fg;
+    border-radius: 999px;
+    min-height: 46px;
+    padding: 0 18px;
+    font-size: 15px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    transition: background-color 140ms ease-out;
+}
+
+searchentry.ns-search.compact {
+    min-height: 36px;
+    padding: 0 14px;
+    font-size: 13.5px;
+}
+
+searchentry.ns-search:hover,
+searchentry.ns-search:focus-within,
+entry.ns-entry:hover,
+entry.ns-entry:focus-within {
+    background-color: @s_card_high;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+/* ── Hero Spotlight Banner (App Store Today Style) ──────────────────────── */
+.ns-hero {
+    background-color: @s_card;
+    border-radius: 18px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    min-height: 290px;
+    overflow: hidden;
+    transition: background-color 160ms ease-out;
+}
+
+.ns-hero-tint {
+    background-image: linear-gradient(
+        135deg,
+        alpha(@s_primary, 0.24) 0%,
+        alpha(@s_primary, 0.06) 55%,
+        @s_card 100%
+    );
+    border-radius: 18px;
+    padding: 24px 28px;
+}
+
+button.ns-hero-dot {
+    border: none;
+    outline: none;
+    box-shadow: none;
+    border-radius: 999px;
+    min-width: 8px;
+    min-height: 8px;
+    padding: 0;
+    background-color: alpha(@s_fg, 0.22);
+}
+
+button.ns-hero-dot.active {
+    background-color: @s_primary;
+    min-width: 24px;
+}
+
+.ns-hero-preview {
+    border-radius: 14px;
+    background-color: @s_card_high;
+}
+
+/* ── Store Cards, Rows & Tiles ──────────────────────────────────────────── */
+.ns-card {
+    background-color: @s_card;
+    border-radius: 16px;
+    padding: 16px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    transition: background-color 140ms ease-out;
+}
+
+.ns-card:hover {
+    background-color: @s_card_high;
+}
+
+.ns-chart-row {
+    background-color: @s_card;
+    border-radius: 14px;
+    padding: 10px 14px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    transition: background-color 130ms ease-out;
+}
+
+.ns-chart-row:hover {
+    background-color: @s_card_high;
+}
+
+.ns-card-btn {
+    border: none;
+    outline: none;
+    box-shadow: none;
+    background: transparent;
+    background-image: none;
+    padding: 0;
+    border-radius: 16px;
+}
+
+.ns-surface-panel {
+    background-color: @s_card;
+    border-radius: 16px;
+    padding: 20px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+.ns-meta-strip {
+    background-color: @s_card;
+    border-radius: 16px;
+    padding: 14px 20px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+.ns-code-box {
+    background-color: @s_card_high;
+    border-radius: 12px;
+    padding: 12px 16px;
+    font-family: monospace;
+    font-size: 13px;
+    color: @s_fg;
+}
+
+/* ── Category Tiles (Soft Tonal Surface Variety, Zero Hex) ──────────────── */
+.ns-cat-tile {
+    border-radius: 16px;
+    padding: 20px;
+    border: none;
+    outline: none;
+    box-shadow: none;
+    transition: background-color 140ms ease-out;
+    background-color: @s_card;
+}
+
+.ns-cat-tile:hover {
+    background-color: @s_card_high;
+}
+
+.ns-cat-icon-wrap {
+    border-radius: 12px;
+    min-width: 44px;
+    min-height: 44px;
+    background-color: @s_primary_soft;
+    color: @s_on_primary_soft;
+}
+
+/* Subtle hue shifts using GTK4 color functions (zero hardcoded hex) */
+.cat-audiovideo .ns-cat-icon-wrap {
+    background-color: alpha(@s_danger, 0.16);
+    color: @s_fg;
+}
+
+.cat-development .ns-cat-icon-wrap {
+    background-color: alpha(@s_primary, 0.22);
+    color: @s_fg;
+}
+
+.cat-game .ns-cat-icon-wrap {
+    background-color: alpha(@accent_color, 0.22);
+    color: @s_fg;
+}
+
+.cat-office .ns-cat-icon-wrap {
+    background-color: alpha(@s_primary, 0.14);
+    color: @s_fg;
+}
+
+.cat-system .ns-cat-icon-wrap,
+.cat-utility .ns-cat-icon-wrap {
+    background-color: @s_card_high;
+    color: @s_fg;
+}
+
+/* ── Rounded Squircle App Icons & Screenshots ───────────────────────────── */
+.ns-icon-fallback {
+    border-radius: 12px;
+    background-color: @s_primary_soft;
+    color: @s_on_primary_soft;
+    font-weight: 700;
+}
+
+.ns-icon-fallback.lg {
+    border-radius: 18px;
+    font-size: 30px;
+}
+
+.ns-icon-fallback.md {
+    border-radius: 14px;
+    font-size: 20px;
+}
+
+.ns-icon-fallback.sm {
+    border-radius: 12px;
+    font-size: 16px;
+}
+
+.ns-icon-picture {
+    border-radius: 12px;
+    background-color: transparent;
+}
+
+.ns-icon-picture.lg {
+    border-radius: 18px;
+}
+
+.ns-screenshot-card {
+    border-radius: 14px;
+    background-color: @s_card_high;
+    padding: 0;
+    border: none;
+    outline: none;
+    box-shadow: none;
+}
+
+/* ── Small Badges (FOSS / Nix / Flatpak / Verified) ─────────────────────── */
+.ns-badge {
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 10.5px;
+    font-weight: 700;
+    background-color: @s_card_high;
+    color: @s_fg_dim;
+}
+
+.ns-badge.accent {
+    background-color: @s_primary_soft;
+    color: @s_on_primary_soft;
+}
+
+.ns-badge.foss {
+    background-color: alpha(@s_primary, 0.16);
+    color: @s_on_primary_soft;
+}
+
+.ns-badge.warn {
+    background-color: @s_danger_soft;
+    color: @s_on_danger_soft;
+}
+
+/* ── Floating Pending Changes Pill ──────────────────────────────────────── */
+.ns-pending-bar {
+    background-color: @s_card_high;
+    border-radius: 999px;
+    padding: 8px 10px 8px 20px;
+    border: none;
+    outline: none;
+    box-shadow: 0 8px 24px alpha(@s_fg, 0.14);
+}
+
+/* ── Source Segmented Pill Picker ───────────────────────────────────────── */
+.ns-segmented {
+    background-color: @s_card;
+    border-radius: 999px;
+    padding: 3px;
+}
+
+button.ns-seg-btn {
+    border: none;
+    outline: none;
+    box-shadow: none;
+    border-radius: 999px;
+    min-height: 30px;
+    padding: 0 14px;
+    background-color: transparent;
+    color: @s_fg_dim;
+    font-weight: 600;
+    font-size: 12.5px;
+}
+
+button.ns-seg-btn:hover {
+    background-color: @s_card_hover;
+    color: @s_fg;
+}
+
+button.ns-seg-btn.active {
+    background-color: @s_primary;
+    color: @s_on_primary;
+}
+
+/* ── Diff Preview Text ──────────────────────────────────────────────────── */
+.ns-diff-box {
+    background-color: @s_surface;
+    border-radius: 12px;
+    padding: 14px;
+    font-family: monospace;
+    font-size: 12px;
+}
+
+/* ── Preferences Dialog Rows (Borderless Cleanliness) ───────────────────── */
+preferencesgroup list,
+preferencesgroup list > row {
+    border: none;
+    outline: none;
+    box-shadow: none;
+    background-color: @s_card;
+}
+
+preferencesgroup list {
+    border-radius: 16px;
+}
+
+row.activatable:hover {
+    background-color: @s_card_high;
+}
+
+/* ── Notice Banner ──────────────────────────────────────────────────────── */
+.ns-banner {
+    background-color: @s_primary_soft;
+    color: @s_fg;
+    border-radius: 14px;
+    padding: 12px 16px;
+    border: none;
+}
+
+.ns-empty-wrap {
+    padding: 48px 24px;
+}

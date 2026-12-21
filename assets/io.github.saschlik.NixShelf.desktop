@@ -1,0 +1,13 @@
+[Desktop Entry]
+Name=Nix Shelf
+GenericName=Software Store
+Comment=Discover, try, and declaratively install NixOS applications
+Comment[de]=NixOS-Anwendungen entdecken, testen und deklarativ installieren
+Exec=nix-shelf %u
+Icon=io.github.saschlik.NixShelf
+Terminal=false
+Type=Application
+Categories=System;PackageManager;Settings;GTK;
+Keywords=nix;nixos;store;apps;packages;flatpak;install;software;
+StartupWMClass=io.github.saschlik.NixShelf
+StartupNotify=true

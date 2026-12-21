@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "nix-shelf"
+version = "0.1.0"
+description = "A calm, App-Store-inspired package storefront for NixOS (GTK4 & Libadwaita)"
+readme = "README.md"
+license = { text = "MPL-2.0" }
+requires-python = ">=3.11"
+authors = [{ name = "Saschlik" }]
+keywords = ["nixos", "nixpkgs", "app-store", "gtk4", "libadwaita", "flatpak"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: X11 Applications :: GTK",
+  "Intended Audience :: End Users/Desktop",
+  "License :: OSI Approved :: Mozilla Public License 2.0 (MPL 2.0)",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Topic :: System :: Software Distribution",
+]
+
+[project.scripts]
+nix-shelf = "nix_shelf.app:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
