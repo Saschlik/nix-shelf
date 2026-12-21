@@ -96,11 +96,14 @@ class NixTarget:
     writable: bool = False
 
 
+InstalledSource = Literal["declarative", "nix_profile", "nix_env", "flatpak"]
+
+
 @dataclass(slots=True)
 class InstalledPackage:
     name: str
     identifier: str
-    source: Literal["declarative", "nix_profile", "flatpak"]
+    source: InstalledSource
     version: str = ""
     description: str = ""
     icon_name: str = ""

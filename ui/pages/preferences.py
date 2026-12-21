@@ -124,6 +124,17 @@ class StorePreferencesDialog(Adw.PreferencesDialog):
         uf_row.connect("notify::active", lambda r, _p: self._update(show_unfree=r.get_active()))
         src.add(uf_row)
 
+        # ── Metadata Attribution & Legal Notice ──────────────────────────
+        notices = Adw.PreferencesGroup(title=tr("prefs.attribution_group"))
+        page.add(notices)
+
+        attr_row = Adw.ActionRow(
+            title=tr("prefs.attribution.title"),
+            subtitle=tr("prefs.attribution.desc"),
+        )
+        attr_row.add_prefix(Gtk.Image.new_from_icon_name("dialog-information-symbolic"))
+        notices.add(attr_row)
+
         # ── Cache ────────────────────────────────────────────────────────
         cache = Adw.PreferencesGroup(title=tr("prefs.cache"))
         page.add(cache)

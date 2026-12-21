@@ -1,11 +1,15 @@
 """Unit tests for backend validation, command construction, and image host guards."""
 
+import os
 import unittest
 
 from nix_shelf.backends import (
+    _nix_unfree_env_and_flags,
+    build_nix_shell_cmd,
     build_rebuild_command,
     build_try_run_cmd,
     is_valid_flatpak_id,
+    remove_nix_env,
 )
 from nix_shelf.media import _is_allowed_url
 from nix_shelf.models import NixTarget, StoreConfig
@@ -19,13 +23,35 @@ class TestBackends(unittest.TestCase):
         self.assertFalse(is_valid_flatpak_id("-evil.flag"))
         self.assertFalse(is_valid_flatpak_id("org.bad.id;rm"))
 
-    def test_try_run_command_rejects_injection(self) -> None:
+    def test_try_run_and_shell_commands_respect_unfree_and_reject_injection(self) -> None:
         self.assertEqual(build_try_run_cmd("blender"), ["nix", "run", "--impure", "nixpkgs#blender"])
+        self.assertEqual(build_try_run_cmd("blender", allow_unfree=False), ["nix", "run", "nixpkgs#blender"])
         self.assertEqual(build_try_run_cmd("pkgs.vlc"), ["nix", "run", "--impure", "nixpkgs#vlc"])
+        self.assertEqual(build_nix_shell_cmd("jq", allow_unfree=False), ["nix", "shell", "nixpkgs#jq"])
+        self.assertEqual(build_nix_shell_cmd("spotify", allow_unfree=True), ["nix", "shell", "--impure", "nixpkgs#spotify"])
         with self.assertRaises(ValueError):
             build_try_run_cmd("--impure")
         with self.assertRaises(ValueError):
-            build_try_run_cmd("blender;id")
+            build_nix_shell_cmd("jq;id")
+
+        old = os.environ.get("NIXPKGS_ALLOW_UNFREE")
+        os.environ["NIXPKGS_ALLOW_UNFREE"] = "1"
+        try:
+            env_off, flags_off = _nix_unfree_env_and_flags(False)
+            self.assertNotIn("NIXPKGS_ALLOW_UNFREE", env_off)
+            self.assertEqual(flags_off, [])
+            env_on, flags_on = _nix_unfree_env_and_flags(True)
+            self.assertEqual(env_on.get("NIXPKGS_ALLOW_UNFREE"), "1")
+            self.assertEqual(flags_on, ["--impure"])
+        finally:
+            if old is None:
+                os.environ.pop("NIXPKGS_ALLOW_UNFREE", None)
+            else:
+                os.environ["NIXPKGS_ALLOW_UNFREE"] = old
+
+        ok, msg = remove_nix_env("--all")
+        self.assertFalse(ok)
+        self.assertIn("Invalid", msg)
 
     def test_rebuild_command_for_home_manager_and_nixos(self) -> None:
         hm_target = NixTarget(

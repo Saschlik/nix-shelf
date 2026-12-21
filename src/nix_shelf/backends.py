@@ -78,6 +78,65 @@ def list_nix_profile_packages() -> list[InstalledPackage]:
         return []
 
 
+def list_nix_env_packages() -> list[InstalledPackage]:
+    """List legacy imperative `nix-env` packages (read-only)."""
+    if not shutil.which("nix-env"):
+        return []
+    try:
+        res = subprocess.run(
+            ["nix-env", "-q", "--json"],
+            capture_output=True,
+            text=True,
+            timeout=8,
+        )
+        if res.returncode != 0 or not res.stdout.strip():
+            return []
+        raw = json.loads(res.stdout)
+        out: list[InstalledPackage] = []
+        if isinstance(raw, dict):
+            for _drv, info in raw.items():
+                if not isinstance(info, dict):
+                    continue
+                name = str(info.get("name") or "").strip()
+                pname = str(info.get("pname") or name).strip()
+                ver = str(info.get("version") or "").strip()
+                if pname:
+                    out.append(
+                        InstalledPackage(
+                            name=pname,
+                            identifier=name or pname,
+                            source="nix_env",
+                            version=ver,
+                            nix_attr=pname,
+                            description="nix-env (legacy)",
+                            icon_name="application-x-executable-symbolic",
+                        )
+                    )
+        return out
+    except Exception:
+        return []
+
+
+def remove_nix_env(identifier: str) -> tuple[bool, str]:
+    clean = (identifier or "").strip()
+    if not clean or clean.startswith("-"):
+        return False, f"Invalid nix-env identifier: {identifier}"
+    if not shutil.which("nix-env"):
+        return False, "nix-env command not found"
+    try:
+        res = subprocess.run(
+            ["nix-env", "-e", clean],
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        if res.returncode == 0:
+            return True, ""
+        return False, (res.stderr or "nix-env uninstall failed").strip()[:400]
+    except Exception as exc:
+        return False, str(exc)
+
+
 def list_flatpak_packages() -> list[InstalledPackage]:
     if not flatpak_available():
         return []
@@ -122,21 +181,59 @@ def declare_remove(target: NixTarget, attr: str) -> tuple[bool, str, str]:
     return apply_package_change(target.path, attr, "remove", preferred_attr=target.attr_path)
 
 
-def build_try_run_cmd(attr: str) -> list[str]:
+def _nix_unfree_env_and_flags(allow_unfree: bool) -> tuple[dict[str, str], list[str]]:
+    env = dict(os.environ)
+    if allow_unfree:
+        env["NIXPKGS_ALLOW_UNFREE"] = "1"
+        return env, ["--impure"]
+    env.pop("NIXPKGS_ALLOW_UNFREE", None)
+    return env, []
+
+
+def build_try_run_cmd(attr: str, allow_unfree: bool = True) -> list[str]:
     clean = (attr or "").strip().removeprefix("pkgs.")
     if not is_valid_nix_attr(clean):
         raise ValueError(f"Invalid package attribute: {attr}")
-    return ["nix", "run", "--impure", f"nixpkgs#{clean}"]
+    flags = ["--impure"] if allow_unfree else []
+    return ["nix", "run", *flags, f"nixpkgs#{clean}"]
 
 
-def launch_try_run(attr: str) -> tuple[bool, str]:
+def build_nix_shell_cmd(attr: str, allow_unfree: bool = True) -> list[str]:
+    clean = (attr or "").strip().removeprefix("pkgs.")
+    if not is_valid_nix_attr(clean):
+        raise ValueError(f"Invalid package attribute: {attr}")
+    flags = ["--impure"] if allow_unfree else []
+    return ["nix", "shell", *flags, f"nixpkgs#{clean}"]
+
+
+def _find_terminal_argv(inner_cmd: list[str]) -> list[str] | None:
+    """Wrap an interactive shell command in the first available desktop terminal."""
+    term_candidates = (
+        ("ghostty", "-e"),
+        ("foot",),
+        ("alacritty", "-e"),
+        ("kitty",),
+        ("wezterm", "start", "--"),
+        ("kgx", "--"),
+        ("gnome-terminal", "--"),
+        ("konsole", "-e"),
+        ("xterm", "-e"),
+    )
+    for spec in term_candidates:
+        exe = shutil.which(spec[0])
+        if exe:
+            return [exe, *spec[1:], *inner_cmd]
+    return None
+
+
+def launch_try_run(attr: str, allow_unfree: bool = True) -> tuple[bool, str]:
     if not shutil.which("nix"):
         return False, "nix command not found"
     try:
-        cmd = build_try_run_cmd(attr)
+        cmd = build_try_run_cmd(attr, allow_unfree=allow_unfree)
     except ValueError as exc:
         return False, str(exc)
-    env = dict(os.environ, NIXPKGS_ALLOW_UNFREE="1")
+    env, _ = _nix_unfree_env_and_flags(allow_unfree)
     try:
         subprocess.Popen(
             cmd,
@@ -150,16 +247,40 @@ def launch_try_run(attr: str) -> tuple[bool, str]:
         return False, str(exc)
 
 
-def install_nix_profile(attr: str) -> tuple[bool, str]:
+def launch_nix_shell(attr: str, allow_unfree: bool = True) -> tuple[bool, str]:
+    if not shutil.which("nix"):
+        return False, "nix command not found"
+    try:
+        shell_cmd = build_nix_shell_cmd(attr, allow_unfree=allow_unfree)
+    except ValueError as exc:
+        return False, str(exc)
+    full_cmd = _find_terminal_argv(shell_cmd)
+    if full_cmd is None:
+        return False, "No terminal emulator found"
+    env, _ = _nix_unfree_env_and_flags(allow_unfree)
+    try:
+        subprocess.Popen(
+            full_cmd,
+            env=env,
+            start_new_session=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        return True, ""
+    except OSError as exc:
+        return False, str(exc)
+
+
+def install_nix_profile(attr: str, allow_unfree: bool = True) -> tuple[bool, str]:
     clean = (attr or "").strip().removeprefix("pkgs.")
     if not is_valid_nix_attr(clean):
         return False, f"Invalid package attribute: {attr}"
     if not shutil.which("nix"):
         return False, "nix command not found"
-    env = dict(os.environ, NIXPKGS_ALLOW_UNFREE="1")
+    env, flags = _nix_unfree_env_and_flags(allow_unfree)
     try:
         res = subprocess.run(
-            ["nix", "profile", "add", "--impure", f"nixpkgs#{clean}"],
+            ["nix", "profile", "add", *flags, f"nixpkgs#{clean}"],
             capture_output=True,
             text=True,
             timeout=300,
@@ -169,7 +290,7 @@ def install_nix_profile(attr: str) -> tuple[bool, str]:
             return True, ""
         # Older Nix uses `nix profile install`
         res2 = subprocess.run(
-            ["nix", "profile", "install", "--impure", f"nixpkgs#{clean}"],
+            ["nix", "profile", "install", *flags, f"nixpkgs#{clean}"],
             capture_output=True,
             text=True,
             timeout=300,

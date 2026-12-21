@@ -11,7 +11,8 @@ A calm, borderless, App-Store-inspired graphical package storefront for **NixOS*
 - **Instant Search** — Combines a fast local `nixpkgs` index (all 120k+ packages, including CLI & dev tools) with rich AppStream metadata from the public [Flathub API v2](https://flathub.org/api/v2) for HD icons, screenshots, developer names, verified badges, and release notes. Privacy toggle included to run strictly offline / local-only.
 - **Rich App Detail Pages** — Large app icon, screenshot gallery with zoom lightbox, license/FOSS & source badges, release notes, and copyable Nix attribute snippet.
 - **Declarative by Default** — Safely edits your Nix package list (`environment.systemPackages`, `home.packages`, `users.users.<name>.packages`, or `balonix.personal.packages`) with atomic writes, syntax validation (`nix-instantiate --parse`), and a live unified diff preview before applying.
-- **Try Without Installing & Optional Backends** — Instant `nix run` preview, plus optional `nix profile` and **Flatpak** install/uninstall support.
+- **All NixOS Install Methods in One Place** — Temporary `nix run` launch, interactive `nix shell` in your terminal, persistent `nix profile` install/remove, legacy `nix-env` detection & cleanup, one-click **Move to `.nix`** migration from imperative installs to declarative config, and optional **Flatpak** support.
+- **Strict Unfree & Privacy Controls** — Turning off proprietary packages also stops passing `NIXPKGS_ALLOW_UNFREE=1` / `--impure` to Nix commands. Online metadata fetching can be disabled completely in Preferences.
 - **Borderless Design & Dynamic Theming** — Flat surface hierarchy with zero borders (`border: none`). Adapts natively to Libadwaita Light/Dark on every NixOS desktop, and picks up **Matugen** Material 3 palettes live when present.
 
 ## Quick Start
@@ -57,6 +58,10 @@ nix-shelf --tab=categories   # Open Categories (discover | categories | search |
 nix-shelf --search=blender   # Jump directly to search results
 nix-shelf --app=blender      # Open an app detail page directly
 ```
+
+## Metadata Notice
+
+When online metadata is enabled, icons, screenshots, descriptions, and release notes are fetched on demand at runtime from the public [Flathub API v2](https://flathub.org/api/v2) (AppStream metadata, typically `CC0-1.0` / `FSFAP`). No third-party app icons or screenshots are bundled in this repository. **Nix Shelf is an unofficial client and is not affiliated with or endorsed by Flathub.**
 
 ## License
 

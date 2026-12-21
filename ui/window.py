@@ -37,6 +37,7 @@ class NixShelfWindow(Adw.ApplicationWindow):
         self._flatpak_ids: set[str] = set()
         self._decl_list: list[InstalledPackage] = []
         self._prof_list: list[InstalledPackage] = []
+        self._nix_env_list: list[InstalledPackage] = []
         self._flat_list: list[InstalledPackage] = []
 
         self._active_detail: AppDetailPage | None = None
@@ -130,6 +131,7 @@ class NixShelfWindow(Adw.ApplicationWindow):
         self._installed_page = InstalledPage(
             on_remove_pkg=self._handle_remove_installed,
             on_open_pkg=self._open_installed_detail,
+            on_promote_pkg=self._handle_promote_installed,
             on_refresh_index=self._trigger_index_build,
             on_review_pending=self._open_pending_dialog,
             on_open_prefs=self._open_preferences,
@@ -233,14 +235,16 @@ class NixShelfWindow(Adw.ApplicationWindow):
             self._target = resolve_active_target(self._cfg)
             decl = backends.list_declarative_packages(self._target)
             prof = backends.list_nix_profile_packages()
+            nenv = backends.list_nix_env_packages()
             flat = backends.list_flatpak_packages() if self._cfg.enable_flatpak_backend else []
 
             def _apply() -> bool:
                 self._decl_list = decl
                 self._prof_list = prof
+                self._nix_env_list = nenv
                 self._flat_list = flat
                 self._declared_pkgs = {p.nix_attr for p in decl if p.nix_attr}
-                self._profile_pkgs = {p.nix_attr for p in prof if p.nix_attr}
+                self._profile_pkgs = {p.nix_attr for p in prof + nenv if p.nix_attr}
                 self._flatpak_ids = {p.flatpak_id for p in flat if p.flatpak_id}
                 self._update_installed_view()
                 if callable(then):
@@ -258,6 +262,7 @@ class NixShelfWindow(Adw.ApplicationWindow):
             target=self._target,
             declarative=self._decl_list,
             profile=self._prof_list,
+            nix_env=self._nix_env_list,
             flatpak=self._flat_list,
             pending_count=self._pending_count,
             index_count=count,
@@ -413,9 +418,11 @@ class NixShelfWindow(Adw.ApplicationWindow):
             entry=entry,
             default_backend=self._cfg.backend_mode,
             flatpak_enabled=self._cfg.enable_flatpak_backend,
+            allow_unfree=self._cfg.show_unfree,
             on_install=self._install_entry,
             on_remove=self._remove_entry,
             on_try_run=self._try_run_entry,
+            on_try_shell=self._try_shell_entry,
             on_launch=self._launch_entry,
             on_copy=self._copy_text,
         )
@@ -486,7 +493,7 @@ class NixShelfWindow(Adw.ApplicationWindow):
                 return
 
             def _worker() -> None:
-                ok_attr, _ = nix_catalog.verify_nix_attr(attr)
+                ok_attr, _ = nix_catalog.verify_nix_attr(attr, allow_unfree=self._cfg.show_unfree)
                 if not ok_attr:
                     GLib.idle_add(lambda: (self._toast(tr("toast.error", msg=f"Attribute not found: {attr}")), False)[1])
                     return
@@ -517,7 +524,7 @@ class NixShelfWindow(Adw.ApplicationWindow):
             self._toast(f"{tr('action.install')}: {entry.name}…")
 
             def _prof() -> None:
-                ok, err = backends.install_nix_profile(entry.nix_attr)
+                ok, err = backends.install_nix_profile(entry.nix_attr, allow_unfree=self._cfg.show_unfree)
                 GLib.idle_add(lambda: (
                     self._toast(tr("toast.install_ok", name=entry.name) if ok else tr("toast.error", msg=err)),
                     self._refresh_installed_state(then=self._after_state_change),
@@ -589,6 +596,17 @@ class NixShelfWindow(Adw.ApplicationWindow):
             ).start()
 
     def _handle_remove_installed(self, pkg: InstalledPackage) -> None:
+        if pkg.source == "nix_env":
+            def _rm_env() -> None:
+                ok, err = backends.remove_nix_env(pkg.identifier)
+                GLib.idle_add(lambda: (
+                    self._toast(tr("toast.remove_ok", name=pkg.name) if ok else tr("toast.error", msg=err)),
+                    self._refresh_installed_state(then=self._after_state_change),
+                    False,
+                )[2])
+
+            threading.Thread(target=_rm_env, daemon=True).start()
+            return
         entry = AppEntry(
             id=pkg.identifier,
             name=pkg.name,
@@ -598,10 +616,45 @@ class NixShelfWindow(Adw.ApplicationWindow):
         mode: BackendMode = "declarative" if pkg.source == "declarative" else ("nix_profile" if pkg.source == "nix_profile" else "flatpak")
         self._remove_entry(entry, mode)
 
+    def _handle_promote_installed(self, pkg: InstalledPackage) -> None:
+        """Promote an imperative `nix profile` or `nix-env` package cleanly into the declarative `.nix` file."""
+        if not self._target:
+            self._toast(tr("installed.target.missing"))
+            self._open_preferences()
+            return
+        attr = pkg.nix_attr or pkg.name
+        ok, diff_or_err, status = backends.declare_add(self._target, attr)
+        if not ok:
+            self._toast(tr("toast.error", msg=diff_or_err))
+            return
+        if status == "added":
+            self._pending_count += 1
+            if diff_or_err:
+                self._pending_diffs.append(diff_or_err)
+            self._update_pending_bar()
+        target_label = self._target.label
+        self._toast(tr("toast.promoted", name=pkg.name, file=target_label))
+
+        def _cleanup_imperative() -> None:
+            if pkg.source == "nix_profile":
+                backends.remove_nix_profile(pkg.identifier)
+            elif pkg.source == "nix_env":
+                backends.remove_nix_env(pkg.identifier)
+            GLib.idle_add(lambda: (self._refresh_installed_state(then=self._after_state_change), False)[1])
+
+        threading.Thread(target=_cleanup_imperative, daemon=True).start()
+
     def _try_run_entry(self, entry: AppEntry) -> None:
-        ok, err = backends.launch_try_run(entry.nix_attr)
+        ok, err = backends.launch_try_run(entry.nix_attr, allow_unfree=self._cfg.show_unfree)
         if ok:
             self._toast(tr("toast.try_started", name=entry.name))
+        else:
+            self._toast(tr("toast.error", msg=err))
+
+    def _try_shell_entry(self, entry: AppEntry) -> None:
+        ok, err = backends.launch_nix_shell(entry.nix_attr, allow_unfree=self._cfg.show_unfree)
+        if ok:
+            self._toast(tr("toast.shell_started", name=entry.name))
         else:
             self._toast(tr("toast.error", msg=err))
 

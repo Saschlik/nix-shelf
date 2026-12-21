@@ -25,9 +25,11 @@ class AppDetailPage(Adw.NavigationPage):
         entry: AppEntry,
         default_backend: BackendMode,
         flatpak_enabled: bool,
+        allow_unfree: bool,
         on_install: Callable[[AppEntry, BackendMode], None],
         on_remove: Callable[[AppEntry, BackendMode], None],
         on_try_run: Callable[[AppEntry], None],
+        on_try_shell: Callable[[AppEntry], None],
         on_launch: Callable[[AppEntry], None],
         on_copy: Callable[[str], None],
     ) -> None:
@@ -36,9 +38,12 @@ class AppDetailPage(Adw.NavigationPage):
         self._on_install = on_install
         self._on_remove = on_remove
         self._on_try_run = on_try_run
+        self._on_try_shell = on_try_shell
         self._on_launch = on_launch
         self._on_copy = on_copy
         self._flatpak_enabled = flatpak_enabled
+        self._allow_unfree = allow_unfree
+        self._snippet_mode = "system"
 
         # Choose sensible initial backend for this app
         if default_backend == "flatpak" and entry.flatpak_id and flatpak_enabled:
@@ -144,6 +149,7 @@ class AppDetailPage(Adw.NavigationPage):
             open_btn.connect("clicked", lambda _b: self._on_launch(e))
             actions.append(open_btn)
 
+        unfree_blocked = not e.is_free_license and not self._allow_unfree
         if is_installed_selected:
             rm_btn = Gtk.Button(label=tr("action.remove"))
             rm_btn.add_css_class("ns-action-danger")
@@ -157,6 +163,7 @@ class AppDetailPage(Adw.NavigationPage):
                 ins_btn = Gtk.Button(label=tr("action.install"))
                 ins_btn.add_css_class("ns-action-primary" if not can_launch else "ns-action-soft")
                 ins_btn.add_css_class("lg")
+                ins_btn.set_sensitive(not (unfree_blocked and self._selected_backend != "flatpak"))
                 ins_btn.set_cursor(Gdk.Cursor.new_from_name("pointer"))
                 ins_btn.connect("clicked", lambda _b: self._on_install(e, self._selected_backend))
                 actions.append(ins_btn)
@@ -165,10 +172,19 @@ class AppDetailPage(Adw.NavigationPage):
             try_btn = Gtk.Button(label=tr("action.try"))
             try_btn.add_css_class("ns-action-soft")
             try_btn.add_css_class("lg")
+            try_btn.set_sensitive(not unfree_blocked)
             try_btn.set_tooltip_text(tr("detail.try_hint"))
             try_btn.set_cursor(Gdk.Cursor.new_from_name("pointer"))
             try_btn.connect("clicked", lambda _b: self._on_try_run(e))
             actions.append(try_btn)
+
+            sh_btn = Gtk.Button(label=tr("action.try_shell"))
+            sh_btn.add_css_class("ns-pill")
+            sh_btn.set_sensitive(not unfree_blocked)
+            sh_btn.set_tooltip_text(tr("detail.try_shell_hint"))
+            sh_btn.set_cursor(Gdk.Cursor.new_from_name("pointer"))
+            sh_btn.connect("clicked", lambda _b: self._on_try_shell(e))
+            actions.append(sh_btn)
 
         info.append(actions)
         header.append(info)
@@ -201,6 +217,17 @@ class AppDetailPage(Adw.NavigationPage):
                 seg.append(sb)
             picker_row.append(seg)
             self._root.append(picker_row)
+
+        # Notice if proprietary package is blocked by current preference
+        if not e.is_free_license and not self._allow_unfree:
+            ub = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            ub.add_css_class("ns-banner")
+            ub.append(Gtk.Image.new_from_icon_name("security-high-symbolic"))
+            ul = Gtk.Label(label=tr("detail.unfree_blocked"))
+            ul.add_css_class("caption")
+            ul.set_wrap(True)
+            ub.append(ul)
+            self._root.append(ub)
 
         # Notice if missing one source
         if not e.nix_attr and e.flatpak_id:
@@ -298,9 +325,9 @@ class AppDetailPage(Adw.NavigationPage):
                 rel_panel.append(rt)
             self._root.append(rel_panel)
 
-        # ── Declarative Nix Snippet Card ─────────────────────────────────
+        # ── Nix Commands & Declaration Snippet Card ──────────────────────
         if e.nix_attr:
-            nix_panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+            nix_panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
             nix_panel.add_css_class("ns-surface-panel")
             nh_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
             nh = Gtk.Label(label=tr("detail.nix_snippet"))
@@ -309,12 +336,39 @@ class AppDetailPage(Adw.NavigationPage):
             nh.set_xalign(0.0)
             nh_row.append(nh)
 
-            snippet = f"environment.systemPackages = with pkgs; [ {e.nix_attr} ];"
+            flag = " --impure" if self._allow_unfree else ""
+            prefix = "NIXPKGS_ALLOW_UNFREE=1 " if self._allow_unfree else ""
+            snippets = {
+                "system": f"environment.systemPackages = with pkgs; [ {e.nix_attr} ];",
+                "home": f"home.packages = with pkgs; [ {e.nix_attr} ];",
+                "run": f"{prefix}nix run{flag} nixpkgs#{e.nix_attr}",
+                "shell": f"{prefix}nix shell{flag} nixpkgs#{e.nix_attr}",
+            }
+            snippet = snippets.get(self._snippet_mode, snippets["system"])
+
             copy_btn = Gtk.Button(label=tr("action.copy"))
             copy_btn.add_css_class("ns-pill")
             copy_btn.connect("clicked", lambda _b, s=snippet: self._on_copy(s))
             nh_row.append(copy_btn)
             nix_panel.append(nh_row)
+
+            seg = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
+            seg.add_css_class("ns-segmented")
+            seg.set_halign(Gtk.Align.START)
+            for smode, skey in (
+                ("system", "detail.snippet.system"),
+                ("home", "detail.snippet.home"),
+                ("run", "detail.snippet.run"),
+                ("shell", "detail.snippet.shell"),
+            ):
+                sb = Gtk.Button(label=tr(skey))
+                sb.add_css_class("ns-seg-btn")
+                if smode == self._snippet_mode:
+                    sb.add_css_class("active")
+                sb.set_cursor(Gdk.Cursor.new_from_name("pointer"))
+                sb.connect("clicked", lambda _b, m=smode: (setattr(self, "_snippet_mode", m), self.refresh()))
+                seg.append(sb)
+            nix_panel.append(seg)
 
             code = Gtk.Label(label=snippet)
             code.add_css_class("ns-code-box")

@@ -20,6 +20,7 @@ class InstalledPage(Gtk.Box):
         self,
         on_remove_pkg: Callable[[InstalledPackage], None],
         on_open_pkg: Callable[[InstalledPackage], None],
+        on_promote_pkg: Callable[[InstalledPackage], None],
         on_refresh_index: Callable[[], None],
         on_review_pending: Callable[[], None],
         on_open_prefs: Callable[[], None],
@@ -27,6 +28,7 @@ class InstalledPage(Gtk.Box):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         self._on_remove = on_remove_pkg
         self._on_open = on_open_pkg
+        self._on_promote = on_promote_pkg
         self._on_refresh_index = on_refresh_index
         self._on_review = on_review_pending
         self._on_prefs = on_open_prefs
@@ -34,6 +36,7 @@ class InstalledPage(Gtk.Box):
         self._target: NixTarget | None = None
         self._decl: list[InstalledPackage] = []
         self._prof: list[InstalledPackage] = []
+        self._nix_env: list[InstalledPackage] = []
         self._flat: list[InstalledPackage] = []
         self._pending_count = 0
         self._index_count = 0
@@ -88,6 +91,7 @@ class InstalledPage(Gtk.Box):
         target: NixTarget | None,
         declarative: list[InstalledPackage],
         profile: list[InstalledPackage],
+        nix_env: list[InstalledPackage],
         flatpak: list[InstalledPackage],
         pending_count: int,
         index_count: int,
@@ -96,6 +100,7 @@ class InstalledPage(Gtk.Box):
         self._target = target
         self._decl = declarative
         self._prof = profile
+        self._nix_env = nix_env
         self._flat = flatpak
         self._pending_count = pending_count
         self._index_count = index_count
@@ -191,27 +196,54 @@ class InstalledPage(Gtk.Box):
     def _render_sections(self) -> None:
         self._clear_box(self._sections_box)
         q = self._filter.strip().lower()
+
+        # Calm note about temporary nix run / nix shell sessions
+        temp_note = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        temp_note.add_css_class("ns-banner")
+        temp_note.append(Gtk.Image.new_from_icon_name("utilities-terminal-symbolic"))
+        tn_lbl = Gtk.Label(label=tr("installed.temp_hint"))
+        tn_lbl.add_css_class("caption")
+        tn_lbl.set_wrap(True)
+        tn_lbl.set_xalign(0.0)
+        temp_note.append(tn_lbl)
+        self._sections_box.append(temp_note)
+
         self._append_section(
             tr("installed.declarative_title"),
             [p for p in self._decl if not q or q in p.name.lower()],
             tr("installed.declarative_empty"),
+            allow_promote=False,
         )
         self._append_section(
             tr("installed.profile_title"),
             [p for p in self._prof if not q or q in p.name.lower()],
             tr("installed.profile_empty"),
+            allow_promote=bool(self._target),
+        )
+        self._append_section(
+            tr("installed.nix_env_title"),
+            [p for p in self._nix_env if not q or q in p.name.lower()],
+            tr("installed.nix_env_empty"),
+            allow_promote=bool(self._target),
         )
         self._append_section(
             tr("installed.flatpak_title"),
             [p for p in self._flat if not q or q in p.name.lower() or q in p.identifier.lower()],
             tr("installed.flatpak_empty"),
+            allow_promote=False,
         )
 
     def _on_filter_changed(self, entry: Gtk.SearchEntry) -> None:
         self._filter = entry.get_text()
         self._render_sections()
 
-    def _append_section(self, title: str, pkgs: list[InstalledPackage], empty_msg: str) -> None:
+    def _append_section(
+        self,
+        title: str,
+        pkgs: list[InstalledPackage],
+        empty_msg: str,
+        allow_promote: bool = False,
+    ) -> None:
         wrap = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         head = Gtk.Label(label=f"{title} ({len(pkgs)})")
         head.add_css_class("ns-section-title")
@@ -264,6 +296,13 @@ class InstalledPage(Gtk.Box):
             click = Gtk.GestureClick.new()
             click.connect("released", lambda _g, _n, _x, _y, p=pkg: self._on_open(p))
             txt.add_controller(click)
+
+            if allow_promote and pkg.nix_attr:
+                prom = Gtk.Button(label=tr("action.promote"))
+                prom.add_css_class("ns-action-soft")
+                prom.set_cursor(Gdk.Cursor.new_from_name("pointer"))
+                prom.connect("clicked", lambda _b, p=pkg: self._on_promote(p))
+                row.append(prom)
 
             rm = Gtk.Button(label=tr("action.remove"))
             rm.add_css_class("ns-action-danger")

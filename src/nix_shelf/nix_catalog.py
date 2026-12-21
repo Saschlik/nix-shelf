@@ -333,7 +333,7 @@ def match_flathub_to_nix(entry: AppEntry) -> str:
     return ""
 
 
-def verify_nix_attr(attr: str, timeout: float = 8.0) -> tuple[bool, dict[str, str]]:
+def verify_nix_attr(attr: str, timeout: float = 8.0, allow_unfree: bool = True) -> tuple[bool, dict[str, str]]:
     """Verify a nixpkgs attribute directly with `nix eval` (works even without local index)."""
     clean = (attr or "").strip()
     if clean.startswith("pkgs."):
@@ -349,10 +349,15 @@ def verify_nix_attr(attr: str, timeout: float = 8.0) -> tuple[bool, dict[str, st
 
     if not shutil.which("nix"):
         return False, {}
-    env = dict(os.environ, NIXPKGS_ALLOW_UNFREE="1")
+    env = dict(os.environ)
+    cmd = ["nix", "eval"]
+    if allow_unfree:
+        env["NIXPKGS_ALLOW_UNFREE"] = "1"
+        cmd.append("--impure")
+    cmd.extend(["--raw", f"nixpkgs#{clean}.name"])
     try:
         res = subprocess.run(
-            ["nix", "eval", "--impure", "--raw", f"nixpkgs#{clean}.name"],
+            cmd,
             capture_output=True,
             text=True,
             timeout=timeout,
