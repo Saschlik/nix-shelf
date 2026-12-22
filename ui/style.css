@@ -173,7 +173,20 @@ button.nav-pill:hover {
     color: @s_fg;
 }
 
-button.nav-pill.active {
+button.nav-pill.active,
+button.nav-pill.active label {
+    background-color: @s_primary;
+    color: @s_on_primary;
+}
+
+button.ns-seg-btn.active,
+button.ns-seg-btn.active label {
+    background-color: @s_primary;
+    color: @s_on_primary;
+}
+
+button.ns-chip.active,
+button.ns-chip.active label {
     background-color: @s_primary;
     color: @s_on_primary;
 }
@@ -220,7 +233,14 @@ button.ns-pill {
     font-size: 13px;
 }
 
-button.ns-pill:hover {
+.ns-surface-panel button.ns-pill,
+.ns-hero button.ns-pill {
+    background-color: @s_card_high;
+}
+
+button.ns-pill:hover,
+.ns-surface-panel button.ns-pill:hover,
+.ns-hero button.ns-pill:hover {
     background-color: @s_card_hover;
 }
 
@@ -290,8 +310,8 @@ button.ns-action-installed.lg {
 }
 
 button.ns-action-danger {
-    background-color: @s_danger_soft;
-    color: @s_on_danger_soft;
+    background-color: @s_card_high;
+    color: @s_fg_dim;
     min-height: 32px;
     padding: 0 16px;
     font-weight: 600;
@@ -303,10 +323,33 @@ button.ns-action-danger:hover {
     color: @s_on_danger;
 }
 
+button.ns-action-danger:hover label {
+    color: @s_on_danger;
+}
+
 button.ns-action-danger.lg {
     min-height: 40px;
     padding: 0 20px;
     font-size: 14px;
+}
+
+button.ns-carousel-btn {
+    border: none;
+    outline: none;
+    box-shadow: none;
+    background-image: none;
+    border-radius: 999px;
+    background-color: @s_card;
+    color: @s_fg;
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+button.ns-carousel-btn:hover {
+    background-color: @s_card_hover;
 }
 
 button.ns-chip {
@@ -327,8 +370,10 @@ button.ns-chip.active {
     color: @s_on_primary;
 }
 
-/* ── Search Input (Capsule, Zero-Border) ────────────────────────────────── */
+/* ── Search Input (Capsule, Zero-Border, Zero Focus Ring) ───────────────── */
+searchentry,
 searchentry.ns-search,
+entry,
 entry.ns-entry {
     background-color: @s_card;
     color: @s_fg;
@@ -337,7 +382,10 @@ entry.ns-entry {
     padding: 0 18px;
     font-size: 15px;
     border: none;
+    border-width: 0;
     outline: none;
+    outline-width: 0;
+    outline-color: transparent;
     box-shadow: none;
     transition: background-color 140ms ease-out;
 }
@@ -348,14 +396,35 @@ searchentry.ns-search.compact {
     font-size: 13.5px;
 }
 
+searchentry:hover,
+searchentry:focus,
+searchentry:focus-within,
 searchentry.ns-search:hover,
+searchentry.ns-search:focus,
 searchentry.ns-search:focus-within,
+entry:hover,
+entry:focus,
+entry:focus-within,
 entry.ns-entry:hover,
+entry.ns-entry:focus,
 entry.ns-entry:focus-within {
     background-color: @s_card_high;
     border: none;
+    border-width: 0;
     outline: none;
+    outline-width: 0;
+    outline-color: transparent;
     box-shadow: none;
+}
+
+searchentry > text,
+entry > text {
+    border: none;
+    outline: none;
+    outline-width: 0;
+    outline-color: transparent;
+    box-shadow: none;
+    background: transparent;
 }
 
 /* ── Hero Spotlight Banner (App Store Today Style) ──────────────────────── */
@@ -619,11 +688,6 @@ button.ns-seg-btn:hover {
     color: @s_fg;
 }
 
-button.ns-seg-btn.active {
-    background-color: @s_primary;
-    color: @s_on_primary;
-}
-
 /* ── Diff Preview Text ──────────────────────────────────────────────────── */
 .ns-diff-box {
     background-color: @s_surface;
@@ -652,7 +716,7 @@ row.activatable:hover {
 
 /* ── Notice Banner ──────────────────────────────────────────────────────── */
 .ns-banner {
-    background-color: @s_primary_soft;
+    background-color: alpha(@s_primary, 0.14);
     color: @s_fg;
     border-radius: 14px;
     padding: 12px 16px;

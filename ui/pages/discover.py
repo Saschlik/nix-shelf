@@ -38,11 +38,12 @@ class DiscoverPage(Gtk.Box):
         self._hero_items: list[AppEntry] = []
         self._hero_idx = 0
         self._hero_preview_urls: dict[str, str] = {}
+        self._initial_load = True
 
-        scroller = Gtk.ScrolledWindow()
-        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        scroller.set_vexpand(True)
-        scroller.set_hexpand(True)
+        self._scroller = Gtk.ScrolledWindow()
+        self._scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self._scroller.set_vexpand(True)
+        self._scroller.set_hexpand(True)
 
         clamp = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=T.SPACE["xxl"])
         clamp.set_margin_top(T.SPACE["lg"])
@@ -62,11 +63,11 @@ class DiscoverPage(Gtk.Box):
             adw_clamp.set_maximum_size(T.CONTENT_MAX)
             adw_clamp.set_tightening_threshold(860)
             adw_clamp.set_child(clamp)
-            scroller.set_child(adw_clamp)
+            self._scroller.set_child(adw_clamp)
         except Exception:
-            scroller.set_child(clamp)
+            self._scroller.set_child(clamp)
 
-        self.append(scroller)
+        self.append(self._scroller)
         self.show_loading()
 
     def show_loading(self) -> None:
@@ -232,6 +233,19 @@ class DiscoverPage(Gtk.Box):
                     self._on_action,
                 )
             )
+
+        if self._initial_load:
+            from gi.repository import GLib
+
+            self._initial_load = False
+
+            def _top() -> bool:
+                vadj = self._scroller.get_vadjustment()
+                if vadj is not None:
+                    vadj.set_value(0.0)
+                return GLib.SOURCE_REMOVE
+
+            GLib.idle_add(_top)
 
     def _rebuild_hero_content(self) -> None:
         slot = self._hero_slot

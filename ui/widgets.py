@@ -295,6 +295,24 @@ def make_horizontal_shelf(
     scroller.set_policy(Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.NEVER)
     scroller.set_hexpand(True)
 
+    def _slide(delta: int) -> None:
+        hadj = scroller.get_hadjustment()
+        if hadj is not None:
+            target = max(0.0, min(hadj.get_upper() - hadj.get_page_size(), hadj.get_value() + delta))
+            hadj.set_value(target)
+
+    if len(entries) > 2:
+        b_prev = Gtk.Button(label="‹")
+        b_prev.add_css_class("ns-carousel-btn")
+        b_prev.set_valign(Gtk.Align.CENTER)
+        b_prev.connect("clicked", lambda _b: _slide(-520))
+        b_next = Gtk.Button(label="›")
+        b_next.add_css_class("ns-carousel-btn")
+        b_next.set_valign(Gtk.Align.CENTER)
+        b_next.connect("clicked", lambda _b: _slide(520))
+        head.append(b_prev)
+        head.append(b_next)
+
     row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
     for entry in entries:
         row.append(make_app_tile(entry, on_open, on_action))

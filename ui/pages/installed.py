@@ -159,6 +159,7 @@ class InstalledPage(Gtk.Box):
         tcard.append(tbox)
         tbtn = Gtk.Button(label=tr("prefs.target_choose"))
         tbtn.add_css_class("ns-pill")
+        tbtn.set_valign(Gtk.Align.CENTER)
         tbtn.connect("clicked", lambda _b: self._on_prefs())
         tcard.append(tbtn)
         top_row.append(tcard)
@@ -173,7 +174,8 @@ class InstalledPage(Gtk.Box):
         if self._index_building:
             iv_text = tr("installed.index_building")
         elif self._index_count > 0:
-            iv_text = tr("installed.index_status_ready", count=self._index_count)
+            formatted = f"{self._index_count:,}".replace(",", ".")
+            iv_text = tr("installed.index_status_ready", count=formatted)
         else:
             iv_text = tr("installed.index_status_empty")
         iv = Gtk.Label(label=iv_text)
@@ -185,6 +187,7 @@ class InstalledPage(Gtk.Box):
         icard.append(ibox)
         ibtn = Gtk.Button(label=tr("installed.index_rebuild"))
         ibtn.add_css_class("ns-pill")
+        ibtn.set_valign(Gtk.Align.CENTER)
         ibtn.set_sensitive(not self._index_building)
         ibtn.connect("clicked", lambda _b: self._on_refresh_index())
         icard.append(ibtn)
@@ -266,7 +269,7 @@ class InstalledPage(Gtk.Box):
         grid.set_column_spacing(10)
         grid.set_row_spacing(8)
         grid.set_min_children_per_line(1)
-        grid.set_max_children_per_line(2)
+        grid.set_max_children_per_line(1 if allow_promote else 2)
         for pkg in pkgs:
             row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
             row.add_css_class("ns-chart-row")
@@ -284,7 +287,18 @@ class InstalledPage(Gtk.Box):
             nl.set_ellipsize(Pango.EllipsizeMode.END)
             txt.append(nl)
 
-            sub = pkg.version or pkg.identifier
+            if pkg.version:
+                sub = pkg.version
+            elif pkg.identifier and pkg.identifier != pkg.name:
+                sub = pkg.identifier
+            elif pkg.source == "declarative":
+                sub = "nixpkgs · .nix"
+            elif pkg.source == "nix_profile":
+                sub = "nix profile"
+            elif pkg.source == "nix_env":
+                sub = "nix-env"
+            else:
+                sub = "Flatpak"
             sl = Gtk.Label(label=sub)
             sl.add_css_class("caption")
             sl.add_css_class("ns-dim")
@@ -300,12 +314,14 @@ class InstalledPage(Gtk.Box):
             if allow_promote and pkg.nix_attr:
                 prom = Gtk.Button(label=tr("action.promote"))
                 prom.add_css_class("ns-action-soft")
+                prom.set_valign(Gtk.Align.CENTER)
                 prom.set_cursor(Gdk.Cursor.new_from_name("pointer"))
                 prom.connect("clicked", lambda _b, p=pkg: self._on_promote(p))
                 row.append(prom)
 
             rm = Gtk.Button(label=tr("action.remove"))
             rm.add_css_class("ns-action-danger")
+            rm.set_valign(Gtk.Align.CENTER)
             rm.set_cursor(Gdk.Cursor.new_from_name("pointer"))
             rm.connect("clicked", lambda _b, p=pkg: self._on_remove(p))
             row.append(rm)

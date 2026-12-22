@@ -61,9 +61,9 @@ class AppDetailPage(Adw.NavigationPage):
         hb.set_show_title(False)
         toolbar.add_top_bar(hb)
 
-        scroller = Gtk.ScrolledWindow()
-        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        scroller.set_vexpand(True)
+        self._scroller = Gtk.ScrolledWindow()
+        self._scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        self._scroller.set_vexpand(True)
 
         self._root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=T.SPACE["xl"])
         self._root.set_margin_top(T.SPACE["md"])
@@ -75,9 +75,16 @@ class AppDetailPage(Adw.NavigationPage):
         clamp.set_maximum_size(980)
         clamp.set_tightening_threshold(760)
         clamp.set_child(self._root)
-        scroller.set_child(clamp)
-        toolbar.set_content(scroller)
+        self._scroller.set_child(clamp)
+        toolbar.set_content(self._scroller)
         self.set_child(toolbar)
+
+        # In-place widget references so toggling install/snippet options never jumps scroll
+        self._actions_box: Gtk.Widget | None = None
+        self._backend_btns: dict[BackendMode, Gtk.Button] = {}
+        self._snippet_btns: dict[str, Gtk.Button] = {}
+        self._snippet_code_lbl: Gtk.Label | None = None
+        self._current_snippet: str = ""
 
         self.refresh()
 
@@ -89,11 +96,121 @@ class AppDetailPage(Adw.NavigationPage):
             child = nxt
 
     def _set_backend(self, mode: BackendMode) -> None:
+        if mode == self._selected_backend:
+            return
         self._selected_backend = mode
-        self.refresh()
+        for key, btn in self._backend_btns.items():
+            if key == mode:
+                btn.add_css_class("active")
+            else:
+                btn.remove_css_class("active")
+        self._rebuild_actions()
+
+    def _set_snippet_mode(self, mode: str) -> None:
+        if mode == self._snippet_mode:
+            return
+        self._snippet_mode = mode
+        for key, btn in self._snippet_btns.items():
+            if key == mode:
+                btn.add_css_class("active")
+            else:
+                btn.remove_css_class("active")
+        self._update_snippet_text()
+
+    def _snippet_for(self, mode: str) -> str:
+        attr = self.entry.nix_attr
+        flag = " --impure" if self._allow_unfree else ""
+        prefix = "NIXPKGS_ALLOW_UNFREE=1 " if self._allow_unfree else ""
+        snippets = {
+            "system": f"environment.systemPackages = with pkgs; [ {attr} ];",
+            "home": f"home.packages = with pkgs; [ {attr} ];",
+            "run": f"{prefix}nix run{flag} nixpkgs#{attr}",
+            "shell": f"{prefix}nix shell{flag} nixpkgs#{attr}",
+        }
+        return snippets.get(mode, snippets["system"])
+
+    def _update_snippet_text(self) -> None:
+        self._current_snippet = self._snippet_for(self._snippet_mode)
+        if self._snippet_code_lbl is not None:
+            self._snippet_code_lbl.set_text(self._current_snippet)
+
+    def _rebuild_actions(self) -> None:
+        if self._actions_box is None:
+            return
+        box = self._actions_box
+        # Support both Adw.WrapBox (remove_all) and Gtk.Box
+        if hasattr(box, "remove_all"):
+            box.remove_all()  # type: ignore[attr-defined]
+        else:
+            child = box.get_first_child()
+            while child is not None:
+                nxt = child.get_next_sibling()
+                box.remove(child)  # type: ignore[attr-defined]
+                child = nxt
+
+        e = self.entry
+        is_installed_selected = (
+            (self._selected_backend == "declarative" and e.declared_in_nix)
+            or (self._selected_backend == "nix_profile" and e.installed_profile)
+            or (self._selected_backend == "flatpak" and e.installed_flatpak)
+        )
+        can_launch = e.installed_nix or e.installed_profile or e.installed_flatpak
+        unfree_blocked = not e.is_free_license and not self._allow_unfree
+
+        def _add(w: Gtk.Widget) -> None:
+            box.append(w)  # type: ignore[attr-defined]
+
+        if can_launch:
+            open_btn = Gtk.Button(label=tr("action.open"))
+            open_btn.add_css_class("ns-action-primary")
+            open_btn.add_css_class("lg")
+            open_btn.set_cursor(Gdk.Cursor.new_from_name("pointer"))
+            open_btn.connect("clicked", lambda _b: self._on_launch(e))
+            _add(open_btn)
+
+        if is_installed_selected:
+            rm_btn = Gtk.Button(label=tr("action.remove"))
+            rm_btn.add_css_class("ns-action-danger")
+            rm_btn.add_css_class("lg")
+            rm_btn.set_cursor(Gdk.Cursor.new_from_name("pointer"))
+            rm_btn.connect("clicked", lambda _b: self._on_remove(e, self._selected_backend))
+            _add(rm_btn)
+        else:
+            can_install = (self._selected_backend == "flatpak" and bool(e.flatpak_id)) or bool(e.nix_attr)
+            if can_install:
+                ins_btn = Gtk.Button(label=tr("action.install"))
+                ins_btn.add_css_class("ns-action-primary" if not can_launch else "ns-action-soft")
+                ins_btn.add_css_class("lg")
+                ins_btn.set_sensitive(not (unfree_blocked and self._selected_backend != "flatpak"))
+                ins_btn.set_cursor(Gdk.Cursor.new_from_name("pointer"))
+                ins_btn.connect("clicked", lambda _b: self._on_install(e, self._selected_backend))
+                _add(ins_btn)
+
+        if e.nix_attr:
+            try_btn = Gtk.Button(label=tr("action.try"))
+            try_btn.add_css_class("ns-action-soft")
+            try_btn.add_css_class("lg")
+            try_btn.set_sensitive(not unfree_blocked)
+            try_btn.set_tooltip_text(tr("detail.try_hint"))
+            try_btn.set_cursor(Gdk.Cursor.new_from_name("pointer"))
+            try_btn.connect("clicked", lambda _b: self._on_try_run(e))
+            _add(try_btn)
+
+            sh_btn = Gtk.Button(label=tr("action.try_shell"))
+            sh_btn.add_css_class("ns-pill")
+            sh_btn.set_sensitive(not unfree_blocked)
+            sh_btn.set_tooltip_text(tr("detail.try_shell_hint"))
+            sh_btn.set_cursor(Gdk.Cursor.new_from_name("pointer"))
+            sh_btn.connect("clicked", lambda _b: self._on_try_shell(e))
+            _add(sh_btn)
 
     def refresh(self) -> None:
+        vadj = self._scroller.get_vadjustment()
+        saved_scroll = vadj.get_value() if vadj is not None else 0.0
         self._clear()
+        self._backend_btns = {}
+        self._snippet_btns = {}
+        self._snippet_code_lbl = None
         e = self.entry
 
         # ── Header Hero Row ──────────────────────────────────────────────
@@ -130,61 +247,14 @@ class AppDetailPage(Adw.NavigationPage):
             sm.set_wrap(True)
             info.append(sm)
 
-        # Action Pills Row
-        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        actions.set_margin_top(8)
-
-        is_installed_selected = (
-            (self._selected_backend == "declarative" and e.declared_in_nix)
-            or (self._selected_backend == "nix_profile" and e.installed_profile)
-            or (self._selected_backend == "flatpak" and e.installed_flatpak)
-        )
-        can_launch = e.installed_nix or e.installed_profile or e.installed_flatpak
-
-        if can_launch:
-            open_btn = Gtk.Button(label=tr("action.open"))
-            open_btn.add_css_class("ns-action-primary")
-            open_btn.add_css_class("lg")
-            open_btn.set_cursor(Gdk.Cursor.new_from_name("pointer"))
-            open_btn.connect("clicked", lambda _b: self._on_launch(e))
-            actions.append(open_btn)
-
-        unfree_blocked = not e.is_free_license and not self._allow_unfree
-        if is_installed_selected:
-            rm_btn = Gtk.Button(label=tr("action.remove"))
-            rm_btn.add_css_class("ns-action-danger")
-            rm_btn.add_css_class("lg")
-            rm_btn.set_cursor(Gdk.Cursor.new_from_name("pointer"))
-            rm_btn.connect("clicked", lambda _b: self._on_remove(e, self._selected_backend))
-            actions.append(rm_btn)
+        # Action Pills Row (wraps cleanly on narrow windows)
+        if hasattr(Adw, "WrapBox"):
+            actions: Gtk.Widget = Adw.WrapBox(child_spacing=10, line_spacing=8)
         else:
-            can_install = (self._selected_backend == "flatpak" and bool(e.flatpak_id)) or bool(e.nix_attr)
-            if can_install:
-                ins_btn = Gtk.Button(label=tr("action.install"))
-                ins_btn.add_css_class("ns-action-primary" if not can_launch else "ns-action-soft")
-                ins_btn.add_css_class("lg")
-                ins_btn.set_sensitive(not (unfree_blocked and self._selected_backend != "flatpak"))
-                ins_btn.set_cursor(Gdk.Cursor.new_from_name("pointer"))
-                ins_btn.connect("clicked", lambda _b: self._on_install(e, self._selected_backend))
-                actions.append(ins_btn)
-
-        if e.nix_attr:
-            try_btn = Gtk.Button(label=tr("action.try"))
-            try_btn.add_css_class("ns-action-soft")
-            try_btn.add_css_class("lg")
-            try_btn.set_sensitive(not unfree_blocked)
-            try_btn.set_tooltip_text(tr("detail.try_hint"))
-            try_btn.set_cursor(Gdk.Cursor.new_from_name("pointer"))
-            try_btn.connect("clicked", lambda _b: self._on_try_run(e))
-            actions.append(try_btn)
-
-            sh_btn = Gtk.Button(label=tr("action.try_shell"))
-            sh_btn.add_css_class("ns-pill")
-            sh_btn.set_sensitive(not unfree_blocked)
-            sh_btn.set_tooltip_text(tr("detail.try_shell_hint"))
-            sh_btn.set_cursor(Gdk.Cursor.new_from_name("pointer"))
-            sh_btn.connect("clicked", lambda _b: self._on_try_shell(e))
-            actions.append(sh_btn)
+            actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        actions.set_margin_top(8)
+        self._actions_box = actions
+        self._rebuild_actions()
 
         info.append(actions)
         header.append(info)
@@ -214,6 +284,7 @@ class AppDetailPage(Adw.NavigationPage):
                     sb.add_css_class("active")
                 sb.set_cursor(Gdk.Cursor.new_from_name("pointer"))
                 sb.connect("clicked", lambda _b, m=mode: self._set_backend(m))
+                self._backend_btns[mode] = sb
                 seg.append(sb)
             picker_row.append(seg)
             self._root.append(picker_row)
@@ -268,17 +339,36 @@ class AppDetailPage(Adw.NavigationPage):
         # ── Screenshot Carousel ──────────────────────────────────────────
         if e.screenshots:
             sw = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+            sh_head = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
             sh = Gtk.Label(label=tr("detail.screenshots"))
             sh.add_css_class("ns-section-title")
             sh.set_xalign(0.0)
-            sw.append(sh)
+            sh.set_hexpand(True)
+            sh_head.append(sh)
 
             scroller = Gtk.ScrolledWindow()
-            scroller.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.NEVER)
+            scroller.set_policy(Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.NEVER)
             srow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
             for idx, shot in enumerate(e.screenshots):
                 srow.append(self._make_screenshot_card(shot, idx))
             scroller.set_child(srow)
+
+            if len(e.screenshots) > 1:
+                def _slide(delta: int, sc: Gtk.ScrolledWindow = scroller) -> None:
+                    hadj = sc.get_hadjustment()
+                    target = max(0.0, min(hadj.get_upper() - hadj.get_page_size(), hadj.get_value() + delta))
+                    hadj.set_value(target)
+
+                b_prev = Gtk.Button(label="‹")
+                b_prev.add_css_class("ns-icon-btn")
+                b_prev.connect("clicked", lambda _b: _slide(-440))
+                b_next = Gtk.Button(label="›")
+                b_next.add_css_class("ns-icon-btn")
+                b_next.connect("clicked", lambda _b: _slide(440))
+                sh_head.append(b_prev)
+                sh_head.append(b_next)
+
+            sw.append(sh_head)
             sw.append(scroller)
             self._root.append(sw)
 
@@ -325,7 +415,7 @@ class AppDetailPage(Adw.NavigationPage):
                 rel_panel.append(rt)
             self._root.append(rel_panel)
 
-        # ── Nix Commands & Declaration Snippet Card ──────────────────────
+        # ── Nix Commands & Declaration Snippet Card (In-Place Toggle) ────
         if e.nix_attr:
             nix_panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
             nix_panel.add_css_class("ns-surface-panel")
@@ -336,19 +426,11 @@ class AppDetailPage(Adw.NavigationPage):
             nh.set_xalign(0.0)
             nh_row.append(nh)
 
-            flag = " --impure" if self._allow_unfree else ""
-            prefix = "NIXPKGS_ALLOW_UNFREE=1 " if self._allow_unfree else ""
-            snippets = {
-                "system": f"environment.systemPackages = with pkgs; [ {e.nix_attr} ];",
-                "home": f"home.packages = with pkgs; [ {e.nix_attr} ];",
-                "run": f"{prefix}nix run{flag} nixpkgs#{e.nix_attr}",
-                "shell": f"{prefix}nix shell{flag} nixpkgs#{e.nix_attr}",
-            }
-            snippet = snippets.get(self._snippet_mode, snippets["system"])
-
+            self._current_snippet = self._snippet_for(self._snippet_mode)
             copy_btn = Gtk.Button(label=tr("action.copy"))
             copy_btn.add_css_class("ns-pill")
-            copy_btn.connect("clicked", lambda _b, s=snippet: self._on_copy(s))
+            copy_btn.set_valign(Gtk.Align.CENTER)
+            copy_btn.connect("clicked", lambda _b: self._on_copy(self._current_snippet))
             nh_row.append(copy_btn)
             nix_panel.append(nh_row)
 
@@ -366,16 +448,32 @@ class AppDetailPage(Adw.NavigationPage):
                 if smode == self._snippet_mode:
                     sb.add_css_class("active")
                 sb.set_cursor(Gdk.Cursor.new_from_name("pointer"))
-                sb.connect("clicked", lambda _b, m=smode: (setattr(self, "_snippet_mode", m), self.refresh()))
+                sb.connect("clicked", lambda _b, m=smode: self._set_snippet_mode(m))
+                self._snippet_btns[smode] = sb
                 seg.append(sb)
             nix_panel.append(seg)
 
-            code = Gtk.Label(label=snippet)
+            code = Gtk.Label(label=self._current_snippet)
             code.add_css_class("ns-code-box")
             code.set_xalign(0.0)
+            code.set_wrap(True)
             code.set_selectable(True)
+            self._snippet_code_lbl = code
             nix_panel.append(code)
             self._root.append(nix_panel)
+
+        # Preserve scroll offset across full refreshes (e.g. after async metadata enrichment)
+        if saved_scroll > 0.0:
+            from gi.repository import GLib
+
+            def _restore_scroll() -> bool:
+                adj = self._scroller.get_vadjustment()
+                if adj is not None:
+                    max_val = max(0.0, adj.get_upper() - adj.get_page_size())
+                    adj.set_value(min(saved_scroll, max_val))
+                return GLib.SOURCE_REMOVE
+
+            GLib.idle_add(_restore_scroll)
 
     def _make_screenshot_card(self, shot: Screenshot, idx: int) -> Gtk.Widget:
         frame = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)

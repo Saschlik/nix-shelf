@@ -30,10 +30,10 @@ CATEGORIES: list[dict[str, str]] = [
     {"id": "Game", "key": "game", "icon": "applications-games-symbolic", "css": "cat-game"},
     {"id": "Office", "key": "office", "icon": "x-office-document-symbolic", "css": "cat-office"},
     {"id": "Network", "key": "network", "icon": "network-workgroup-symbolic", "css": "cat-network"},
-    {"id": "Education", "key": "education", "icon": "applications-science-symbolic", "css": "cat-education"},
-    {"id": "Science", "key": "science", "icon": "applications-utilities-symbolic", "css": "cat-science"},
+    {"id": "Education", "key": "education", "icon": "accessories-dictionary-symbolic", "css": "cat-education"},
+    {"id": "Science", "key": "science", "icon": "applications-science-symbolic", "css": "cat-science"},
     {"id": "System", "key": "system", "icon": "preferences-system-symbolic", "css": "cat-system"},
-    {"id": "Utility", "key": "utility", "icon": "applications-accessories-symbolic", "css": "cat-utility"},
+    {"id": "Utility", "key": "utility", "icon": "applications-utilities-symbolic", "css": "cat-utility"},
 ]
 
 TRENDING_SEARCHES = (

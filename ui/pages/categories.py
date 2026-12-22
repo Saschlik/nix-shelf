@@ -77,7 +77,7 @@ class CategoriesPage(Gtk.Box):
         grid.set_column_spacing(14)
         grid.set_row_spacing(14)
         grid.set_min_children_per_line(1)
-        grid.set_max_children_per_line(3)
+        grid.set_max_children_per_line(2)
 
         for cat in T.CATEGORIES:
             tile = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
