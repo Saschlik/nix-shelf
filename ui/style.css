@@ -352,6 +352,10 @@ button.ns-carousel-btn:hover {
     background-color: @s_card_hover;
 }
 
+button.ns-carousel-btn:disabled {
+    opacity: 0.45;
+}
+
 button.ns-chip {
     background-color: @s_card;
     color: @s_fg;
@@ -435,7 +439,6 @@ entry > text {
     outline: none;
     box-shadow: none;
     min-height: 290px;
-    overflow: hidden;
     transition: background-color 160ms ease-out;
 }
 

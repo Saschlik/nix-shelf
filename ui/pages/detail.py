@@ -16,7 +16,13 @@ from nix_shelf import media
 from nix_shelf.i18n import tr
 from nix_shelf.models import AppEntry, BackendMode, Screenshot
 from ui import tokens as T
-from ui.widgets import format_installs, make_app_icon, make_badge
+from ui.widgets import (
+    attach_horizontal_drag_scroll,
+    format_installs,
+    make_app_icon,
+    make_badge,
+    make_carousel_nav_buttons,
+)
 
 
 class AppDetailPage(Adw.NavigationPage):
@@ -348,23 +354,17 @@ class AppDetailPage(Adw.NavigationPage):
 
             scroller = Gtk.ScrolledWindow()
             scroller.set_policy(Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.NEVER)
+            scroller.set_propagate_natural_height(True)
+            attach_horizontal_drag_scroll(scroller)
             srow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
+            srow.set_margin_top(2)
+            srow.set_margin_bottom(6)
             for idx, shot in enumerate(e.screenshots):
                 srow.append(self._make_screenshot_card(shot, idx))
             scroller.set_child(srow)
 
             if len(e.screenshots) > 1:
-                def _slide(delta: int, sc: Gtk.ScrolledWindow = scroller) -> None:
-                    hadj = sc.get_hadjustment()
-                    target = max(0.0, min(hadj.get_upper() - hadj.get_page_size(), hadj.get_value() + delta))
-                    hadj.set_value(target)
-
-                b_prev = Gtk.Button(label="‹")
-                b_prev.add_css_class("ns-icon-btn")
-                b_prev.connect("clicked", lambda _b: _slide(-440))
-                b_next = Gtk.Button(label="›")
-                b_next.add_css_class("ns-icon-btn")
-                b_next.connect("clicked", lambda _b: _slide(440))
+                b_prev, b_next = make_carousel_nav_buttons(scroller, step=434.0)
                 sh_head.append(b_prev)
                 sh_head.append(b_next)
 
@@ -494,8 +494,16 @@ class AppDetailPage(Adw.NavigationPage):
 
         media.load_texture_async(shot.thumb_url, _on_tex)
 
+        def _on_shot_release(_g: Gtk.GestureClick, _n: int, _x: float, _y: float, i: int = idx) -> None:
+            p: Gtk.Widget | None = frame
+            while p is not None:
+                if getattr(p, "_ns_just_dragged", False):
+                    return
+                p = p.get_parent()
+            self._open_lightbox(i)
+
         click = Gtk.GestureClick.new()
-        click.connect("released", lambda _g, _n, _x, _y, i=idx: self._open_lightbox(i))
+        click.connect("released", _on_shot_release)
         frame.add_controller(click)
         return frame
 

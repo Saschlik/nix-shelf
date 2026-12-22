@@ -15,8 +15,10 @@ from nix_shelf.i18n import tr
 from nix_shelf.models import AppEntry
 from ui import tokens as T
 from ui.widgets import (
+    attach_horizontal_drag_scroll,
     make_action_button,
     make_app_icon,
+    make_carousel_nav_buttons,
     make_chart_row,
     make_empty_state,
     make_horizontal_shelf,
@@ -152,10 +154,17 @@ class DiscoverPage(Gtk.Box):
             self._rebuild_hero_content()
             self._inner.append(self._hero_slot)
 
-        # 2. Horizontal Category Quick-Chips
+        # 2. Horizontal Category Quick-Chips with arrow buttons & drag-scroll
+        chip_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
         chip_scroll = Gtk.ScrolledWindow()
         chip_scroll.set_policy(Gtk.PolicyType.EXTERNAL, Gtk.PolicyType.NEVER)
+        chip_scroll.set_propagate_natural_height(True)
+        chip_scroll.set_hexpand(True)
+        attach_horizontal_drag_scroll(chip_scroll)
+
         chip_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        chip_row.set_margin_top(2)
+        chip_row.set_margin_bottom(4)
         for cat in T.CATEGORIES[:8]:
             btn = Gtk.Button()
             btn.add_css_class("ns-chip")
@@ -168,10 +177,15 @@ class DiscoverPage(Gtk.Box):
             inner.append(cl)
             btn.set_child(inner)
             cid = cat["id"]
-            btn.connect("clicked", lambda _b, c=cid: self._on_category(c))
+            btn.connect("clicked", lambda _b, c=cid, sc=chip_scroll: None if getattr(sc, "_ns_just_dragged", False) else self._on_category(c))
             chip_row.append(btn)
         chip_scroll.set_child(chip_row)
-        self._inner.append(chip_scroll)
+
+        c_prev, c_next = make_carousel_nav_buttons(chip_scroll, step=320.0)
+        chip_bar.append(c_prev)
+        chip_bar.append(chip_scroll)
+        chip_bar.append(c_next)
+        self._inner.append(chip_bar)
 
         # 3. Apple App Store Style 3-Column Top Charts (Ranks 1–9)
         if popular:
